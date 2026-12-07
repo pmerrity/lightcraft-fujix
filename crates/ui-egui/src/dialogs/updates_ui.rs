@@ -32,6 +32,9 @@ pub(crate) struct Runtime {
     /// The context of the last frame, to wake the UI when a check is queued from a menu callback.
     #[cfg(not(target_arch = "wasm32"))]
     repaint: Option<egui::Context>,
+    /// lightcraft-fujix: checks this fork's source checkout against upstream instead.
+    #[cfg(not(target_arch = "wasm32"))]
+    fork: super::fork_update::ForkUpdate,
     /// A requested check's result dialog is showing.
     #[cfg(target_arch = "wasm32")]
     pub(crate) manual_window_open: bool,
@@ -50,6 +53,8 @@ impl Default for Runtime {
             check_requested: false,
             #[cfg(not(target_arch = "wasm32"))]
             repaint: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            fork: Default::default(),
             #[cfg(target_arch = "wasm32")]
             manual_window_open: false,
             #[cfg(target_arch = "wasm32")]
@@ -122,11 +127,10 @@ pub(crate) fn tick(app: &mut LightcraftApp, ctx: &egui::Context) {
         }
         let rt = &mut app.updates_rt;
         rt.repaint = Some(ctx.clone());
-        if std::mem::take(&mut rt.check_requested) {
-            rt.updater.check_now(ctx);
-        } else if rt.startup_check {
-            rt.updater.check_at_start(ctx);
-        }
+        // lightcraft-fujix: upstream's release feed would replace this fork's build, so checks go
+        // to the fork-aware updater; craft-update stays idle.
+        let manual = std::mem::take(&mut rt.check_requested);
+        rt.fork.tick(ctx, manual, rt.startup_check);
         rt.updater.tick(ctx);
     }
     #[cfg(target_arch = "wasm32")]
@@ -305,6 +309,7 @@ pub(crate) fn show(app: &mut LightcraftApp, ctx: &egui::Context) {
         if crate::channel::is_nightly() {
             return;
         }
+        app.updates_rt.fork.show(ctx);
         // The close for a ready update waits until nothing is unsaved.
         let clean = app.session.unsaved().is_none();
         match app.updates_rt.updater.show_if(ctx, clean) {

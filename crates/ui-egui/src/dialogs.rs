@@ -34,6 +34,8 @@ use slideshow_export::slideshow_export_body;
 
 pub mod credits;
 pub mod faces;
+#[cfg(not(target_arch = "wasm32"))]
+mod fork_update;
 pub mod import;
 pub mod keymap;
 pub mod lightroom_destination;
